@@ -31,7 +31,7 @@ app:
         schemes: [CHECKOUT]
       - path: /v1/payments/{paymentId}/status
         methods: [GET]
-        schemes: [CHECKOUT]  
+        schemes: [CHECKOUT, BASIC]  
       - path: /v1/payments/{paymentId}/refunds
         methods: [POST, GET, HEAD]
         schemes: [BASIC]
