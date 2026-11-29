@@ -10,6 +10,9 @@ app:
       - "/actuator/prometheus"
       - "/actuator/health"
     auth-rules:
+      - path: /v1/merchants/webhooks/checkout-return-url
+        methods: [GET]
+        schemes: [CHECKOUT]
       - path: /v1/merchants/**
         methods: [GET, HEAD, POST, PUT, DELETE]
         schemes: [BASIC, BEARER]
