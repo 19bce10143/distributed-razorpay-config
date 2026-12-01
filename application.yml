@@ -96,6 +96,10 @@ app:
       order: order.events
       refund: refund.events
       settlement: settlement.events
+  app:
+    mock-bank:
+      connect-timeout: 2s
+      read-timeout: 3s    
 
 
 ---
