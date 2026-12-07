@@ -8,16 +8,7 @@ One Spring Boot application hosts the merchant, payment, vault, and operations m
 
 ## Contents
 
-[Application demo](#application-demo) · [Key features](#key-features) · [Architecture](#architecture) · [Technology and project structure](#technology-and-project-structure) · [Business workflows](#business-workflows) · [Database design](#database-design) · [Security](#security) · [Engineering and failure handling](#engineering-and-failure-handling) · [API overview](#api-overview) · [Getting started](#getting-started) · [Testing](#testing) · [Evolution to microservices](#evolution-to-microservices)
-
-## Application demo
-
-| Planned media | What to look for |
-|---|---|
-| Payment flow GIF *(pending)* | A merchant creates an order, initiates a UPI payment, and receives a status-change webhook after simulated capture. |
-| Application screenshots *(pending)* | The API request and response, the recorded payment transitions, and the resulting webhook or settlement record. |
-
-The monolith is an API application. The [local walkthrough](#exercise-a-payment) uses an HTTP client and the included webhook receiver. The browser checkout belongs to the microservices edition.
+[Key features](#key-features) · [Architecture](#architecture) · [Technology and project structure](#technology-and-project-structure) · [Business workflows](#business-workflows) · [Database design](#database-design) · [Security](#security) · [Engineering and failure handling](#engineering-and-failure-handling) · [API overview](#api-overview) · [Getting started](#getting-started) · [Testing](#testing) · [Evolution to microservices](#evolution-to-microservices)
 
 ## Key features
 
@@ -30,38 +21,7 @@ The monolith is an API application. The [local walkthrough](#exercise-a-payment)
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    Client[Merchant API client] --> Security
-    subgraph App["Spring Boot application"]
-        Security[Security filters]
-        Merchant[Merchant]
-        Payment[Payment]
-        Vault[Card vault]
-        Ops[Operations]
-        Sim[Bank simulators]
-        Poller[Outbox poller]
-        Security --> Merchant
-        Security --> Payment
-        Security --> Vault
-        Payment -->|Customer lookup| Merchant
-        Payment -->|Token-based card charge| Vault
-        Sim -->|Authorization result| Payment
-        Sim -->|Transfer result| Ops
-        Ops -->|Captured payments| Payment
-        Ops -->|Active merchants and subscriptions| Merchant
-    end
-    Merchant --> DB[(PostgreSQL)]
-    Payment --> DB
-    Vault --> DB
-    Ops --> DB
-    DB -->|Pending outbox rows| Poller
-    Poller --> Kafka[(Kafka)]
-    Kafka -->|Domain events| Ops
-    Security --> Redis[(Redis)]
-    Ops -->|Due webhook deliveries| Redis
-    Ops -->|Signed HTTP POST| Target[Merchant webhook endpoint]
-```
+![Monolith architecture showing HTTP entry points, bank simulators, data stores and webhook delivery](docs/diagrams/architecture.svg)
 
 The synchronous path establishes the merchant identity and commits the order or payment change. A database outbox carries that change across the asynchronous boundary. Kafka publication and merchant HTTP delivery can therefore happen after the API transaction commits. Settlement independently selects eligible payments from PostgreSQL.
 
@@ -90,38 +50,13 @@ Packages below are relative to [`src/main/java/com/project/razorpay`](src/main/j
 
 ### From order to capture
 
-```mermaid
-sequenceDiagram
-    participant M as Merchant client
-    participant P as Payment module
-    participant A as Method adapter
-    participant B as Bank callback simulator
-    participant D as PostgreSQL
-    M->>P: Create order with amount and receipt
-    P->>D: Save order and ORDER_CREATED outbox row
-    P-->>M: Order ID
-    M->>P: Initiate payment for order ID
-    P->>D: Lock order, increment attempts, create payment
-    P->>A: Initiate using the stored order amount
-    A-->>P: Pending processor reference or immediate failure
-    P->>D: Record transition and PAYMENT_CREATED outbox row
-    P-->>M: Payment ID and current status
-    opt Payment is AUTHORIZING and callback is due
-        B->>P: Resolve simulated authorization
-        P->>D: Lock payment and check current state
-        alt Approved
-            P->>A: Capture authorized payment
-            P->>D: On success, mark payment CAPTURED and order PAID
-        else Declined
-            P->>D: Mark payment FAILED with error details
-        end
-        P->>D: Record PAYMENT_STATUS_CHANGED for publication
-    end
-```
+![Order creation, payment initiation and the asynchronous authorization and capture sequence](docs/diagrams/payment-flow.svg)
 
 Order creation checks a supplied receipt within the merchant and can find or create a customer by email. Initiation derives the charge amount from the order. The router selects the adapter for `CARD`, `UPI`, or `NETBANKING`. Card charges resolve a vault token; the other adapters pass method details to their processors. The bank simulator later scans authorizing payments. A callback for a payment that has already left `AUTHORIZING` is ignored. [Payment service](src/main/java/com/project/razorpay/payment/service/impl/PaymentServiceImpl.java) · [Payment state machine](src/main/java/com/project/razorpay/payment/statemachine/PaymentStateMachine.java)
 
 ### From captured payment to settlement
+
+![Settlement transitions from creation through transfer registration to a processed or failed payout](docs/diagrams/settlement-states.svg)
 
 The settlement engine scans `ACTIVE` merchants on a **10-second fixed delay** and processes merchants concurrently on virtual threads. Within a merchant transaction it locks the merchant and eligible captured payments, excludes payments linked to a non-failed settlement, and links the selected payments to a new batch. The simulated bank returns a registration reference. A later callback moves the settlement from `PENDING` to `PROCESSED` or `FAILED`.
 
@@ -133,24 +68,9 @@ The consumer reads an event envelope, resolves enabled subscriptions for its mer
 
 ## Database design
 
-The diagram shows the principal entities. Dashed relationships represent UUID references held by the application. Solid relationships below are mapped JPA associations.
+Solid lines show mapped JPA associations. Dashed lines show UUID references stored by the application. An order can reference a customer. `SettlementPayment` links a payment to its settlement batch.
 
-```mermaid
-erDiagram
-    MERCHANT ||--o{ APP_USER : has
-    MERCHANT ||--o{ API_KEY : issues
-    MERCHANT ||--o{ CUSTOMER : serves
-    MERCHANT ||--o{ MERCHANT_WEBHOOK_CONFIG : configures
-    MERCHANT ||..o{ ORDER_RECORD : owns
-    CUSTOMER o|..o{ ORDER_RECORD : places
-    ORDER_RECORD ||--o{ PAYMENT : receives
-    PAYMENT ||--o{ PAYMENT_TRANSITION_LOG : records
-    VAULT_CARD ||--o{ CARD_TOKEN : backs
-    MERCHANT ||..o{ SETTLEMENT : receives
-    PAYMENT ||--o{ SETTLEMENT_PAYMENT : contributes
-    SETTLEMENT ||--o{ SETTLEMENT_PAYMENT : groups
-    SETTLEMENT ||--o{ SETTLEMENT_TRANSITION_LOG : records
-```
+![Principal entity relationships for merchants, orders, payment attempts, card tokens and settlement batches](docs/diagrams/data-model.svg)
 
 - **Amounts and history.** `Money` embeds an integer amount and currency. Orders carry notes, expiry and attempt count. Payment and settlement transition logs retain the prior state, event, next state, actor and time. JPA auditing supplies creation and update metadata on entities extending `BaseEntity`.
 - **Payout membership.** `SettlementPayment` has a composite key of settlement ID and payment ID. Together with the settlement status and the payment's `settledAt`, this records which batch paid which charge and permits a subsequent attempt after a failed transfer.
