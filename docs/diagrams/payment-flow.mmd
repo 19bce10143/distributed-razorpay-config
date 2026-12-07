@@ -1,0 +1,63 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  sequence:
+    mirrorActors: false
+    actorMargin: 32
+    messageMargin: 22
+    diagramMarginX: 20
+    diagramMarginY: 16
+---
+sequenceDiagram
+    accTitle: Order creation and payment capture
+    accDescr: The client receives a payment ID before the simulated bank callback. A successful capture marks the order paid.
+    participant C as Merchant client
+    participant P as Payment module
+    participant A as Method adapter
+    participant B as Bank simulator
+    C->>P: Create order
+    Note over P: Save order and ORDER_CREATED
+    P-->>C: Order ID
+    C->>P: Initiate payment for order
+    Note over P: Lock order and record attempt
+    P->>A: Charge stored order amount
+    A-->>P: Pending reference or failure
+    Note over P: Save state and PAYMENT_CREATED
+    P-->>C: Payment ID and current status
+    opt Payment is still AUTHORIZING
+        B->>P: Resolve authorization
+        alt Approved
+            P->>A: Capture authorized payment
+            A-->>P: Capture result
+            Note over P,A: On successful capture:<br/>payment CAPTURED, order PAID
+        else Declined
+            Note over P: Record FAILED and reason
+        end
+        Note over P,A: Append to outbox:<br/>PAYMENT_STATUS_CHANGED
+    end
