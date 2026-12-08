@@ -1,0 +1,55 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  sequence:
+    mirrorActors: false
+    actorMargin: 32
+    messageMargin: 22
+    diagramMarginX: 20
+    diagramMarginY: 16
+---
+sequenceDiagram
+    accTitle: Card tokenization and payment through hosted checkout
+    accDescr: The gateway checks the checkout binding and verifies the token belongs to the same merchant and order before forwarding payment initiation.
+    participant C as Checkout
+    participant G as Gateway
+    participant R as Redis
+    participant V as Vault
+    participant P as Payment
+    C->>G: Tokenize card
+    G->>R: Read checkout binding and check limit
+    G->>V: Forward tokenization request
+    V-->>G: Card token
+    G->>R: Bind token hash to merchant and order
+    G-->>C: Return token after binding succeeds
+    C->>G: Initiate card payment with token
+    G->>R: Check code, limit and token ownership
+    G->>P: Forward order with scoped idempotency key
+    P-->>G: Payment response
+    G-->>C: Payment response

@@ -1,0 +1,54 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  flowchart:
+    curve: linear
+    nodeSpacing: 28
+    rankSpacing: 40
+    diagramPadding: 18
+    subGraphTitleMargin:
+      top: 8
+      bottom: 12
+---
+flowchart TB
+    accTitle: Gateway entry points and service routing
+    accDescr: Merchant, checkout and bank requests enter a servlet security filter. Protected requests require an allowed scheme and verified identity. Redis supports authentication, and the router forwards accepted traffic to four services.
+    callers["Merchant · Checkout · Mock bank"] -->|"HTTP"| matcher["Match path and method"]
+    matcher -->|"Protected"| auth["Verify allowed credential"]
+    matcher -->|"Public"| router["Gateway MVC routes"]
+    auth <-->|"Bindings, limits and replay checks"| redis[("Redis")]
+    auth -->|"Verified request"| router
+    router --> merchant["Merchant"]
+    router --> payment["Payment"]
+    router --> vault["Vault"]
+    router --> ops["Operations"]
+    classDef external fill:#fdf4e4,stroke:#a57a35,color:#443521;
+    classDef store fill:#eaf0fa,stroke:#566f9a,color:#233b59;
+    class callers external;
+    class redis store;
