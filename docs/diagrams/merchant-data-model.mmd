@@ -10,61 +10,106 @@ config:
     primaryColor: '#e6f2f5'
     primaryBorderColor: '#317488'
     primaryTextColor: '#142f40'
-    secondaryColor: '#f0f4f9'
-    tertiaryColor: '#ffffff'
     lineColor: '#405d70'
     textColor: '#142f40'
     edgeLabelBackground: '#ffffff'
-    clusterBkg: '#f7fafc'
-    clusterBorder: '#abbecb'
-    actorBkg: '#e6f2f5'
-    actorBorder: '#317488'
-    actorTextColor: '#142f40'
-    signalColor: '#304f64'
-    signalTextColor: '#142f40'
-    labelBoxBkgColor: '#edf3f8'
-    labelTextColor: '#142f40'
-    noteBkgColor: '#fff5de'
-    noteBorderColor: '#b2853d'
-    noteTextColor: '#443521'
+  themeCSS: |
+    .node[id*="-entity-merchant-"] { --header: #cde7ec; --stripe: #f2f8fa; --rule: #83aeb7; }
+    .node[id*="-entity-app_user-"] { --header: #dce7f7; --stripe: #f4f7fc; --rule: #93a9c4; }
+    .node[id*="-entity-api_key-"] { --header: #e7dff3; --stripe: #f8f5fc; --rule: #ac9ac0; }
+    .node[id*="-entity-customer-"] { --header: #daebdf; --stripe: #f3f8f4; --rule: #91ad99; }
+    .node[id*="-entity-merchant_webhook_config-"] { --header: #f6e7c9; --stripe: #fcf8ef; --rule: #bda67a; }
+    .node .outer-path path[stroke="none"] { fill: var(--header); }
+    .node .row-rect-odd path[stroke="none"] { fill: #ffffff; }
+    .node .row-rect-even path[stroke="none"] { fill: var(--stripe); }
+    .node path[fill="none"] { stroke: var(--rule); stroke-width: 1px; }
+    .node .name text, .node .attribute-keys text { font-weight: 700; }
   er:
-    diagramPadding: 22
-    nodeSpacing: 34
-    rankSpacing: 54
-    minEntityHeight: 40
-    entityPadding: 12
-    fontSize: 18
+    diagramPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 46
+    entityPadding: 8
+    fontSize: 17
 ---
 erDiagram
-    accTitle: Merchant database relationships
-    accDescr: A merchant owns users, API keys, customers and webhook configurations. Only the user mapping permits a null merchant foreign key.
-    direction LR
-    merchant o|..o{ app_user : "has users"
-    merchant ||..o{ api_key : "issues keys"
+    accTitle: Merchant Service PostgreSQL tables
+    accDescr: All four connectors are physical foreign keys from merchant_id to merchant.id. A merchant can have zero or more rows in each child table. Only app_user.merchant_id is nullable. PK denotes a primary key, FK a foreign key and UK a unique key. Each table inherits created_at, updated_at, created_by and updated_by. Timestamps are without time zone.
+    direction TB
+
+    %% Non-identifying relationships: each child has its own UUID primary key.
+    app_user }o..o| merchant : "belongs to"
+    api_key }o..|| merchant : "issued by"
     merchant ||..o{ customer : "serves"
     merchant ||..o{ merchant_webhook_config : "configures"
+
     merchant {
         uuid id PK
-        string email UK
-        enum status
+        varchar(200) name
+        varchar(255) email UK
+        varchar(20) contact_number
+        varchar(50) business_type
+        varchar(100) business_name
+        varchar(200) website_url
+        varchar(200) status
+        varchar(20) gst_id
+        varchar(20) pan_id
+        varchar(200) settlement_bank_account
+        varchar(20) settlement_bank_ifsc
+        varchar(200) settlement_bank_account_holder_name
+        timestamp(6) created_at
+        timestamp(6) updated_at
+        varchar(255) created_by
+        varchar(255) updated_by
     }
     app_user {
         uuid id PK
         uuid merchant_id FK
-        enum role
+        varchar(255) email UK
+        varchar(255) password_hash
+        varchar(255) role
+        timestamp(6) created_at
+        timestamp(6) updated_at
+        varchar(255) created_by
+        varchar(255) updated_by
     }
     api_key {
         uuid id PK
         uuid merchant_id FK
-        string key_id UK
+        varchar(50) key_id UK
+        varchar(200) key_secret_hash
+        varchar(200) previous_key_secret_hash
+        varchar(10) environment
+        boolean enabled
+        timestamp(6) last_used_at
+        timestamp(6) rotated_at
+        timestamp(6) grace_period_expires_at
+        timestamp(6) created_at
+        timestamp(6) updated_at
+        varchar(255) created_by
+        varchar(255) updated_by
     }
     customer {
         uuid id PK
         uuid merchant_id FK
-        string email
+        varchar(200) name
+        varchar(200) email
+        varchar(20) phone
+        timestamp(6) deleted_at
+        timestamp(6) created_at
+        timestamp(6) updated_at
+        varchar(255) created_by
+        varchar(255) updated_by
     }
     merchant_webhook_config {
         uuid id PK
         uuid merchant_id FK
-        string event_types
+        varchar(500) target_url
+        varchar(500) checkout_return_url
+        varchar(255) webhook_secret
+        boolean enabled
+        varchar(255) event_types
+        timestamp(6) created_at
+        timestamp(6) updated_at
+        varchar(255) created_by
+        varchar(255) updated_by
     }
