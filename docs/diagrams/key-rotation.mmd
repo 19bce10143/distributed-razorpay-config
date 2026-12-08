@@ -1,0 +1,58 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  sequence:
+    mirrorActors: false
+    actorMargin: 32
+    messageMargin: 22
+    diagramMarginX: 20
+    diagramMarginY: 16
+---
+sequenceDiagram
+    accTitle: Rotating a merchant API key
+    accDescr: Merchant Service checks ownership, preserves the old secret hash for the grace period and evicts Redis metadata inside the database transaction. The gateway reloads metadata when it next sees a cache miss.
+    participant G as API Gateway
+    participant M as Merchant Service
+    participant D as PostgreSQL
+    participant R as Redis
+    G->>M: Rotate key by record ID
+    M->>D: Load key and check merchant ownership
+    Note over M: Generate secret and hash it
+    M->>M: Keep prior hash with 24-hour grace
+    M->>R: Evict key metadata by public key ID
+    M->>D: Commit rotated key
+    M-->>G: Existing key ID and new secret
+    Note over G,R: On a later Basic request
+    G->>R: Look up key metadata
+    opt Cache miss
+        G->>M: Fetch metadata by public key ID
+        M->>D: Read current key record
+        M-->>G: Hashes, grace deadline and enabled flag
+        G->>R: Cache lookup result
+    end
