@@ -1,0 +1,57 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  sequence:
+    mirrorActors: false
+    actorMargin: 32
+    messageMargin: 22
+    diagramMarginX: 20
+    diagramMarginY: 16
+---
+sequenceDiagram
+    accTitle: From checkout card entry to bank authorization
+    accDescr: The gateway forwards card entry to Vault and binds the returned token to checkout. Payment passes the token to Vault, which decrypts the card for Mock Bank. The bank callback returns to Payment through the gateway.
+    participant G as API Gateway
+    participant P as Payment Service
+    participant V as Vault Service
+    participant B as Mock Bank
+    G->>V: Tokenize card for merchant
+    Note over V: Encrypt PAN, wrap card key<br/>and commit card + token
+    V-->>G: Token and display fields
+    Note over G: Bind token to merchant and order in Redis
+    G->>P: Initiate card payment with bound token
+    P->>V: Charge by payment ID, token and amount
+    Note over V: Resolve active token,<br/>unwrap key and decrypt PAN
+    V->>B: Open session with PAN and expiry
+    B-->>V: Session ID and redirect URL
+    V-->>P: Pending with bank redirect
+    P-->>G: Payment response for checkout
+    Note over G,B: Customer authorizes or cancels on the bank page
+    B->>G: Report authorization result
+    G->>P: Apply outcome to payment

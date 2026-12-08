@@ -1,0 +1,51 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+  themeCSS: |
+    .node[id*="-entity-vault_card-"] { --header: #cde7ec; --stripe: #f2f8fa; --rule: #83aeb7; }
+    .node[id*="-entity-card_token-"] { --header: #e7dff3; --stripe: #f8f5fc; --rule: #ac9ac0; }
+    .node .outer-path path[stroke="none"] { fill: var(--header); }
+    .node .row-rect-odd path[stroke="none"] { fill: #ffffff; }
+    .node .row-rect-even path[stroke="none"] { fill: var(--stripe); }
+    .node path[fill="none"] { stroke: var(--rule); stroke-width: 1px; }
+    .node .name text, .node .attribute-keys text { font-weight: 700; }
+  er:
+    diagramPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 46
+    entityPadding: 8
+    fontSize: 17
+---
+erDiagram
+    accTitle: Vault cards and merchant tokens
+    accDescr: Each token belongs to one vault card. A card can back multiple tokens. Merchant and customer are identifiers from Merchant Service, not foreign keys in this database.
+    direction LR
+    vault_card ||..o{ card_token : "backs tokens"
+
+    vault_card {
+        UUID id PK
+        Binary encrypted_pan
+        Binary encrypted_dek
+        String last_four
+        Enum brand
+    }
+    card_token {
+        UUID id PK
+        String token UK
+        UUID vault_card_id FK
+        UUID merchant
+        UUID customer
+        DateTime revoked_at
+    }

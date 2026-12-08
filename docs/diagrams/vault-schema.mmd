@@ -1,0 +1,64 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+  themeCSS: |
+    .node[id*="-entity-vault_card-"] { --header: #cde7ec; --stripe: #f2f8fa; --rule: #83aeb7; }
+    .node[id*="-entity-card_token-"] { --header: #e7dff3; --stripe: #f8f5fc; --rule: #ac9ac0; }
+    .node .outer-path path[stroke="none"] { fill: var(--header); }
+    .node .row-rect-odd path[stroke="none"] { fill: #ffffff; }
+    .node .row-rect-even path[stroke="none"] { fill: var(--stripe); }
+    .node path[fill="none"] { stroke: var(--rule); stroke-width: 1px; }
+    .node .name text, .node .attribute-keys text { font-weight: 700; }
+  er:
+    diagramPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 46
+    entityPadding: 8
+    fontSize: 17
+---
+erDiagram
+    accTitle: Vault Service PostgreSQL schema
+    accDescr: Both tables have generated UUID primary keys and inherit four audit columns. Each token requires a vault card and merchant. The customer UUID is optional. Only vault_card_id is a foreign key. Timestamps are without time zone.
+    direction LR
+    vault_card ||..o{ card_token : "backs tokens"
+
+    vault_card {
+        uuid id PK "required"
+        bytea encrypted_pan "required"
+        bytea encrypted_dek "required"
+        varchar(4) last_four "required"
+        varchar(6) bin "required"
+        varchar(255) brand "required, CHECK"
+        varchar(255) expiry_month "required"
+        varchar(255) expiry_year "required"
+        varchar(255) card_holder_name "required"
+        timestamp(6) deleted_at "nullable"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+    card_token {
+        uuid id PK "required"
+        varchar(50) token UK "required"
+        uuid vault_card_id FK "required"
+        uuid merchant "required, external ID"
+        uuid customer "nullable, external ID"
+        timestamp(6) revoked_at "nullable"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
