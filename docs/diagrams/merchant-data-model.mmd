@@ -1,0 +1,82 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+  themeCSS: |
+    .node[id*="-entity-merchant-"] { --header: #cde7ec; --stripe: #f2f8fa; --rule: #83aeb7; }
+    .node[id*="-entity-app_user-"] { --header: #dce7f7; --stripe: #f4f7fc; --rule: #93a9c4; }
+    .node[id*="-entity-api_key-"] { --header: #e7dff3; --stripe: #f8f5fc; --rule: #ac9ac0; }
+    .node[id*="-entity-customer-"] { --header: #daebdf; --stripe: #f3f8f4; --rule: #91ad99; }
+    .node[id*="-entity-merchant_webhook_config-"] { --header: #f6e7c9; --stripe: #fcf8ef; --rule: #bda67a; }
+    .node .outer-path path[stroke="none"] { fill: var(--header); }
+    .node .row-rect-odd path[stroke="none"] { fill: #ffffff; }
+    .node .row-rect-even path[stroke="none"] { fill: var(--stripe); }
+    .node path[fill="none"] { stroke: var(--rule); stroke-width: 1px; }
+    .node .name text, .node .attribute-keys text { font-weight: 700; }
+  er:
+    diagramPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 46
+    entityPadding: 8
+    fontSize: 17
+---
+erDiagram
+    accTitle: Merchant and its four child tables
+    accDescr: Read outward from merchant. One merchant may have zero or more users, customers, API keys and webhook configurations. Each merchant_id is a database foreign key to merchant.id. The user foreign key is optional. The other three are required. Selected columns use logical types.
+    direction LR
+
+    %% Declaring two edges in reverse places their child tables to the left.
+    %% Edge captions always count children per merchant.
+    app_user }o..o| merchant : "0..* users"
+    customer }o..|| merchant : "0..* customers"
+    merchant ||..o{ api_key : "0..* API keys"
+    merchant ||..o{ merchant_webhook_config : "0..* webhooks"
+
+    merchant {
+        UUID id PK
+        String email UK
+        String business_name
+        Enum business_type
+        Enum status
+    }
+    app_user {
+        UUID id PK
+        UUID merchant_id FK "optional"
+        String email UK
+        String password_hash
+        Enum role
+    }
+    customer {
+        UUID id PK
+        UUID merchant_id FK
+        String name
+        String email
+        DateTime deleted_at
+    }
+    api_key {
+        UUID id PK
+        UUID merchant_id FK
+        String key_id UK
+        String key_secret_hash
+        Enum environment
+        Boolean enabled
+    }
+    merchant_webhook_config {
+        UUID id PK
+        UUID merchant_id FK
+        String target_url
+        String event_types
+        String webhook_secret
+        Boolean enabled
+    }
