@@ -27,6 +27,8 @@ config:
     noteBkgColor: '#fff5de'
     noteBorderColor: '#b2853d'
     noteTextColor: '#443521'
+  themeCSS: |
+    .messageText, .messageText tspan, .loopText, .loopText tspan { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
   sequence:
     mirrorActors: false
     actorMargin: 32
@@ -35,8 +37,8 @@ config:
     diagramMarginY: 16
 ---
 sequenceDiagram
-    accTitle: Recording a payment attempt across transaction boundaries
-    accDescr: Payment commits the attempt before requesting a bank session. The result and later callback are each recorded under fresh locks. The card adapter reaches the bank through Vault.
+    accTitle: One successful capture per order
+    accDescr: Payment commits the attempt before bank registration. On approval, Payment locks the order before the payment and checks for a prior capture. A successful capture marks the order paid. A late approval cancels only the local attempt and preserves the bank reference and authorization time. Manual capture uses the same check.
     participant G as API Gateway
     participant P as Payment Service
     participant D as PostgreSQL
@@ -50,9 +52,18 @@ sequenceDiagram
     P->>D: Save session and outbox event
     P-->>G: Return redirect to checkout
     Note over G,B: Customer completes the bank step
-    B->>G: Authorization result
+    B->>G: Bank approves the attempt
     G->>P: Forward verified callback
     P->>D: Lock order, then payment
-    Note over P: Match session and check status
-    P->>D: Commit outcome, logs and event
+    Note over G,B: Verify the session. Repeat callbacks return the saved status.
+    P->>D: Check for PAID or a prior capture
+    alt Unpaid order, capture succeeds
+        P->>P: Set AUTHORIZED, then request capture
+        P->>D: Payment CAPTURED, order PAID
+    else Order already paid
+        P->>D: Mark local attempt CANCELLED
+        Note over G,B: ORDER_ALREADY_PAID — Skip capture and retain the bank approval. No bank reversal occurs.
+    end
+    P->>D: Commit states, logs and outbox event
     P-->>G: Current payment status
+    Note over G,B: Manual capture uses the same check and rejects paid orders without changing payment status.
