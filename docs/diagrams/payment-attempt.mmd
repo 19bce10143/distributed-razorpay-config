@@ -1,0 +1,58 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  sequence:
+    mirrorActors: false
+    actorMargin: 32
+    messageMargin: 22
+    diagramMarginX: 20
+    diagramMarginY: 16
+---
+sequenceDiagram
+    accTitle: Recording a payment attempt across transaction boundaries
+    accDescr: Payment commits the attempt before requesting a bank session. The result and later callback are each recorded under fresh locks. The card adapter reaches the bank through Vault.
+    participant G as API Gateway
+    participant P as Payment Service
+    participant D as PostgreSQL
+    participant B as Mock Bank
+    G->>P: Initiate for bound order
+    P->>D: Lock order, increment attempts
+    P->>D: Commit AUTHORIZING and log
+    P->>B: Request session via method adapter
+    Note over P,B: Cards go through Vault. UPI and net banking call the bank directly.
+    B-->>P: Session ID and redirect URL
+    P->>D: Save session and outbox event
+    P-->>G: Return redirect to checkout
+    Note over G,B: Customer completes the bank step
+    B->>G: Authorization result
+    G->>P: Forward verified callback
+    P->>D: Lock order, then payment
+    Note over P: Match session and check status
+    P->>D: Commit outcome, logs and event
+    P-->>G: Current payment status

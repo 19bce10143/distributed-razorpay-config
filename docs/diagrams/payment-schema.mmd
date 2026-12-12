@@ -1,0 +1,152 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+  themeCSS: |
+    .node[id*="-entity-payment-"] { --header: #cde7ec; --stripe: #f2f8fa; --rule: #83aeb7; }
+    .node[id*="-entity-order_record-"] { --header: #dce7f7; --stripe: #f4f7fc; --rule: #93a9c4; }
+    .node[id*="-entity-payment_transition_log-"] { --header: #e7dff3; --stripe: #f8f5fc; --rule: #ac9ac0; }
+    .node[id*="-entity-refund-"] { --header: #daebdf; --stripe: #f3f8f4; --rule: #91ad99; }
+    .node[id*="-entity-outbox_event-"] { --header: #f6e7c9; --stripe: #fcf8ef; --rule: #bda67a; }
+    .node[id*="-entity-refund_transition_log-"] { --header: #f6dfe3; --stripe: #fdf5f6; --rule: #c796a0; }
+    .node .outer-path path[stroke="none"] { fill: var(--header); }
+    .node .row-rect-odd path[stroke="none"] { fill: #ffffff; }
+    .node .row-rect-even path[stroke="none"] { fill: var(--stripe); }
+    .node path[fill="none"] { stroke: var(--rule); stroke-width: 1px; }
+    .node .name text, .node .attribute-keys text { font-weight: 700; }
+  er:
+    diagramPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 46
+    entityPadding: 8
+    fontSize: 17
+---
+erDiagram
+    accTitle: Payment Service PostgreSQL schema
+    accDescr: Six tables with four required foreign keys. Columns marked UK pair form one composite unique key per table. Merchant and customer are external UUIDs. The outbox aggregate ID is a logical reference. Timestamps are without time zone. CHECK marks enum constraints.
+    direction LR
+    order_record ||..o{ payment : "has attempts"
+    payment ||..o{ payment_transition_log : "records changes"
+    payment ||..o{ refund : "has refund requests"
+    refund_transition_log }o..|| refund : "tracks refund"
+
+    order_record {
+        uuid id PK "required"
+        uuid merchant_id UK "required, pair, external"
+        varchar(100) receipt UK "nullable, pair"
+        uuid customer_id "nullable, external"
+        integer amount_units "nullable"
+        varchar(255) currency "nullable"
+        varchar(20) order_status "required, CHECK"
+        jsonb notes "nullable"
+        integer attempts "required"
+        timestamp(6) expires_at "required"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    outbox_event {
+        uuid id PK "required"
+        varchar(255) status "required, CHECK"
+        integer attempts "required"
+        varchar(255) aggregate_type "required, CHECK"
+        uuid aggregate_id "required, logical"
+        varchar(50) event_type "required"
+        jsonb payload "required"
+        varchar(1000) last_error "nullable"
+        timestamp(6) published_at "nullable"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    payment {
+        uuid id PK "required"
+        uuid order_id FK "required"
+        uuid merchant_id UK "required, pair, external"
+        varchar(100) idempotency_key UK "required, pair"
+        integer amount_units "nullable"
+        varchar(255) currency "nullable"
+        varchar(255) method "required, CHECK"
+        jsonb method_details "nullable"
+        varchar(30) status "required, CHECK"
+        varchar(100) processor_reference "nullable"
+        varchar(100) bank_reference "nullable"
+        text redirect_url "nullable"
+        varchar(100) error_code "nullable"
+        varchar(255) error_description "nullable"
+        timestamp(6) authorized_at "nullable"
+        timestamp(6) captured_at "nullable"
+        timestamp(6) failed_at "nullable"
+        timestamp(6) refunded_at "nullable"
+        timestamp(6) settled_at "nullable"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    payment_transition_log {
+        uuid id PK "required"
+        uuid payment_id FK "required"
+        varchar(30) from_status "nullable, CHECK"
+        varchar(30) event "required, CHECK"
+        varchar(30) to_status "required, CHECK"
+        varchar(100) actor "nullable, CHECK"
+        timestamp(6) occurred_at "required"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    refund {
+        uuid id PK "required"
+        uuid payment_id FK "required"
+        uuid merchant_id UK "required, pair, external"
+        varchar(100) idempotency_key UK "required, pair"
+        integer amount_units "nullable"
+        varchar(255) currency "nullable"
+        varchar(255) status "required, CHECK"
+        varchar(30) reason "required, CHECK"
+        jsonb notes "nullable"
+        varchar(100) processor_reference "nullable"
+        varchar(100) bank_reference "nullable"
+        varchar(100) error_code "nullable"
+        varchar(500) error_description "nullable"
+        timestamp(6) processing_at "nullable"
+        timestamp(6) processed_at "nullable"
+        timestamp(6) failed_at "nullable"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    refund_transition_log {
+        uuid id PK "required"
+        uuid refund_id FK "required"
+        varchar(30) from_status "nullable, CHECK"
+        varchar(30) event "required, CHECK"
+        varchar(30) to_status "required, CHECK"
+        varchar(30) actor "required, CHECK"
+        timestamp(6) occurred_at "required"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }

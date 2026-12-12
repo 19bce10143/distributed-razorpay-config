@@ -1,0 +1,91 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+  themeCSS: |
+    .node[id*="-entity-payment-"] { --header: #cde7ec; --stripe: #f2f8fa; --rule: #83aeb7; }
+    .node[id*="-entity-order_record-"] { --header: #dce7f7; --stripe: #f4f7fc; --rule: #93a9c4; }
+    .node[id*="-entity-payment_transition_log-"] { --header: #e7dff3; --stripe: #f8f5fc; --rule: #ac9ac0; }
+    .node[id*="-entity-refund-"] { --header: #daebdf; --stripe: #f3f8f4; --rule: #91ad99; }
+    .node[id*="-entity-outbox_event-"] { --header: #f6e7c9; --stripe: #fcf8ef; --rule: #bda67a; }
+    .node[id*="-entity-refund_transition_log-"] { --header: #f6dfe3; --stripe: #fdf5f6; --rule: #c796a0; }
+    .node .outer-path path[stroke="none"] { fill: var(--header); }
+    .node .row-rect-odd path[stroke="none"] { fill: #ffffff; }
+    .node .row-rect-even path[stroke="none"] { fill: var(--stripe); }
+    .node path[fill="none"] { stroke: var(--rule); stroke-width: 1px; }
+    .node .name text, .node .attribute-keys text { font-weight: 700; }
+  er:
+    diagramPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 46
+    entityPadding: 8
+    fontSize: 17
+---
+erDiagram
+    accTitle: Payment attempts, refunds and transition history
+    accDescr: An order can have many payment attempts. A payment can have multiple refund records. Both have transition histories. The outbox stores a logical aggregate ID. UK pairs are unique together within each table.
+    direction LR
+    order_record ||..o{ payment : "has attempts"
+    payment ||..o{ payment_transition_log : "logs changes"
+    payment ||..o{ refund : "has refunds"
+    refund_transition_log }o..|| refund : "tracks refund"
+
+    order_record {
+        UUID id PK
+        UUID merchant_id UK
+        String receipt UK
+        UUID customer_id
+        Enum order_status
+        DateTime expires_at
+    }
+    payment {
+        UUID id PK
+        UUID order_id FK
+        UUID merchant_id UK
+        String idempotency_key UK
+        Integer amount_units
+        Enum method
+        Enum status
+        String processor_reference
+    }
+    payment_transition_log {
+        UUID id PK
+        UUID payment_id FK
+        Enum event
+        Enum to_status
+        DateTime occurred_at
+    }
+    refund {
+        UUID id PK
+        UUID payment_id FK
+        UUID merchant_id UK
+        String idempotency_key UK
+        Enum status
+        Enum reason
+    }
+    refund_transition_log {
+        UUID id PK
+        UUID refund_id FK
+        Enum event
+        Enum to_status
+        DateTime occurred_at
+    }
+    outbox_event {
+        UUID id PK
+        Enum aggregate_type
+        UUID aggregate_id
+        String event_type
+        JSON payload
+        Enum status
+    }
