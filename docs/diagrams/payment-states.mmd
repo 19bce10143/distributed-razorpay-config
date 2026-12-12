@@ -35,11 +35,13 @@ config:
 ---
 stateDiagram-v2
     accTitle: Payment initiation through capture
-    accDescr: A pending bank session leaves the payment authorizing. Approval leads to capture, rejection to failure. A failed capture returns to authorized.
+    accDescr: An approved attempt can proceed to capture only if the order has no successful payment. Otherwise CANCEL moves the local attempt from AUTHORIZING to CANCELLED without reversing the bank authorization. Capture failure returns the payment to AUTHORIZED.
     direction LR
     CREATED --> AUTHORIZING : Initiate
     AUTHORIZING --> FAILED : Failure
-    AUTHORIZING --> AUTHORIZED : Approve
+    AUTHORIZING --> AUTHORIZED : Approved if unpaid
+    AUTHORIZING --> CANCELLED : CANCEL (order paid)
+    state "CANCELLED (local)" as CANCELLED
     AUTHORIZED --> CAPTURING : Capture
     CAPTURING --> AUTHORIZED : Failure
     CAPTURING --> CAPTURED : Success
@@ -48,4 +50,4 @@ stateDiagram-v2
     classDef bad fill:#f6dfe3,stroke:#b96976,color:#642735
     class AUTHORIZING,CAPTURING wait
     class CAPTURED good
-    class FAILED bad
+    class FAILED,CANCELLED bad
