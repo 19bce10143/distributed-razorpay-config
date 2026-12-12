@@ -1,0 +1,61 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  themeCSS: |
+    .messageText, .messageText tspan, .loopText, .loopText tspan { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+  sequence:
+    mirrorActors: false
+    actorMargin: 32
+    messageMargin: 22
+    diagramMarginX: 20
+    diagramMarginY: 16
+---
+sequenceDiagram
+    accTitle: From a Kafka record to a signed webhook
+    accDescr: The webhook consumer looks up subscriptions, stores a signed request per target and schedules each ID before acknowledging the Kafka record. A worker later posts the saved body outside the attempt transaction.
+    participant O as Operations
+    participant M as Merchant Service
+    participant D as PostgreSQL
+    participant R as Redis
+    participant W as Merchant endpoint
+    Note over O,W: Operations consumes a Kafka event and reads its merchant ID and event type.
+    O->>M: Merchant ID and event type
+    M-->>O: Matching targets and secrets
+    Note over O,W: Serialize the event and payload once. Sign the same bytes for each target.
+    loop Each matching target
+        O->>D: Save PENDING event, request body and signature
+        O->>R: Schedule webhook ID by due time
+    end
+    O->>O: Acknowledge Kafka record
+    Note over O,W: A separate worker delivers the webhook. Kafka does not wait for the merchant response.
+    O->>R: Read and remove due IDs
+    O->>D: Record attempt and load the saved request
+    O->>W: POST stored body with X-Razorpay-Signature
+    W-->>O: HTTP response
+    O->>D: Record delivery, retry time or dead letter

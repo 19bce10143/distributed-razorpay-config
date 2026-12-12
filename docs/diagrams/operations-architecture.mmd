@@ -1,0 +1,58 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  themeCSS: |
+    .edgeLabel text, .edgeLabel tspan { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+  flowchart:
+    curve: linear
+    nodeSpacing: 28
+    rankSpacing: 40
+    diagramPadding: 18
+    subGraphTitleMargin:
+      top: 8
+      bottom: 12
+---
+flowchart LR
+    accTitle: Operations Service and its integration boundaries
+    accDescr: Operations consumes events from Kafka and publishes settlement results through its outbox. Schedules coordinate webhook delivery and bank transfers. The gateway forwards bank callbacks.
+    K["Kafka"] <-->|Domain events and settlement results| O["Operations Service"]
+    G["API Gateway"] -->|Settlement callbacks| O
+    S["Scheduled jobs"] -->|Poll and settle| O
+    O -->|Records and outbox| D[("PostgreSQL")]
+    O -->|Due times and locks| R[("Redis")]
+    O -->|Subscriptions and bank details| M["Merchant Service"]
+    O -->|Candidates and settlement updates| P["Payment Service"]
+    O -->|Signed webhooks| W["Merchant endpoint"]
+    O -->|Signed transfer requests| B["Bank API"]
+    classDef store fill:#f0f4f9,stroke:#7891a2,color:#142f40
+    classDef core fill:#cde7ec,stroke:#317488,stroke-width:2px,color:#142f40
+    classDef bank fill:#fff5de,stroke:#b2853d,color:#443521
+    class O core
+    class D,R,K store
+    class B,W bank

@@ -1,0 +1,54 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  themeCSS: |
+    .edgeLabel text, .edgeLabel tspan { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+  flowchart:
+    curve: linear
+    nodeSpacing: 28
+    rankSpacing: 40
+    diagramPadding: 18
+    subGraphTitleMargin:
+      top: 8
+      bottom: 12
+---
+flowchart LR
+    accTitle: Recovering a processed refund from later settlements
+    accDescr: A processed refund creates one adjustment keyed by refund ID. Later settlements lock eligible adjustments for payments already paid out. Only non-failed allocations count toward the reserved amount.
+    B{"Refunded payment<br/>already paid out?"}
+    B -->|No| H["Leave unallocated"]
+    B -->|Yes| D["Lock eligible<br/>adjustments"]
+    E["Prior allocations on<br/>non-failed settlements"] -->|Subtract| F["Cap the deduction at<br/>the available payout"]
+    D --> F
+    F -->|Positive net| G["Submit transfer"]
+    F -->|Zero net| Z["Complete locally"]
+    classDef wait fill:#fff5de,stroke:#b2853d,color:#443521
+    classDef good fill:#daebdf,stroke:#50866b,color:#142f40
+    class H wait
+    class G,Z good

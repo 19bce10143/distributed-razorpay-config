@@ -1,0 +1,169 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+  themeCSS: |
+    .node[id*="-entity-settlement-"] { --header: #cde7ec; --stripe: #f2f8fa; --rule: #83aeb7; }
+    .node[id*="-entity-settlement_payment-"] { --header: #dce7f7; --stripe: #f4f7fc; --rule: #93a9c4; }
+    .node[id*="-entity-settlement_transition_log-"] { --header: #e7dff3; --stripe: #f8f5fc; --rule: #ac9ac0; }
+    .node[id*="-entity-refund_settlement_adjustment-"] { --header: #daebdf; --stripe: #f3f8f4; --rule: #91ad99; }
+    .node[id*="-entity-outbox_event-"] { transform: translate(819px, 312px); --header: #f6e7c9; --stripe: #fcf8ef; --rule: #bda67a; }
+    .node[id*="-entity-dlq_event-"] { --header: #f6dfe3; --stripe: #fdf5f6; --rule: #c796a0; }
+    .node[id*="-entity-refund_settlement_allocation-"] { --header: #d1ede5; --stripe: #f2faf7; --rule: #84b6a7; }
+    .node[id*="-entity-webhook_event-"] { --header: #dce6fb; --stripe: #f4f6fe; --rule: #91a8cc; }
+    .node .outer-path path[stroke="none"] { fill: var(--header); }
+    .node .row-rect-odd path[stroke="none"] { fill: #ffffff; }
+    .node .row-rect-even path[stroke="none"] { fill: var(--stripe); }
+    .node path[fill="none"] { stroke: var(--rule); stroke-width: 1px; }
+    .node .name text, .node .attribute-keys text { font-weight: 700; }
+  er:
+    diagramPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 46
+    entityPadding: 8
+    fontSize: 17
+---
+erDiagram
+    accTitle: Operations Service PostgreSQL schema
+    accDescr: Settlement links, history and refund allocations reference local tables. Each webhook can have at most one dead letter. A consumer error may have no webhook. The outbox has a logical aggregate ID. The two allocation UK columns are unique together. Timestamps are without time zone. CHECK denotes an enum constraint.
+    direction TB
+    settlement_payment }o--|| settlement : "belongs to"
+    settlement ||..o{ settlement_transition_log : "logs changes"
+    settlement ||..o{ refund_settlement_allocation : "applies offsets"
+    refund_settlement_adjustment ||..o{ refund_settlement_allocation : "has allocations"
+    webhook_event |o..o| dlq_event : "may enter DLQ"
+
+    settlement {
+        uuid id PK "required"
+        uuid merchant_id "required, external"
+        varchar(20) status "required, CHECK"
+        integer gross_amount_units "required"
+        varchar(255) gross_amount_currency "required"
+        integer fee_amount_units "required"
+        varchar(255) fee_amount_currency "required"
+        integer gst_amount_units "required"
+        varchar(255) gst_amount_currency "required"
+        integer refund_amount_units "nullable"
+        varchar(255) refund_amount_currency "nullable"
+        integer net_amount_units "required"
+        varchar(255) net_amount_currency "required"
+        varchar(50) bank_reference "nullable"
+        timestamp(6) transfer_initiated_at "nullable"
+        varchar(64) transfer_destination_fingerprint "nullable"
+        timestamp(6) next_transfer_retry_at "nullable"
+        timestamp(6) processed_at "nullable"
+        varchar(255) failure_reason "nullable"
+        timestamp(6) created_at "nullable"
+        varchar(255) created_by "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    settlement_payment {
+        uuid payment_id PK "required, pair, external"
+        uuid settlement_id PK, FK "required, pair"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    settlement_transition_log {
+        uuid id PK "required"
+        uuid settlement_id FK "required"
+        varchar(30) from_status "required, CHECK"
+        varchar(30) event "required, CHECK"
+        varchar(30) to_status "required, CHECK"
+        varchar(20) actor "required, CHECK"
+        timestamp(6) occurred_at "required"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    refund_settlement_adjustment {
+        uuid refund_id PK "required, external"
+        uuid payment_id "required, external"
+        uuid merchant_id "required, external"
+        integer amount_units "nullable"
+        varchar(255) currency "nullable"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    refund_settlement_allocation {
+        uuid id PK "required"
+        uuid refund_id FK, UK "required, pair"
+        uuid settlement_id FK, UK "required, pair"
+        integer amount_units "nullable"
+        varchar(255) currency "nullable"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    webhook_event {
+        uuid id PK "required"
+        uuid merchant_id "required, external"
+        varchar(100) event_type "required"
+        varchar(255) target_url "required"
+        jsonb payload "nullable"
+        text request_body "required"
+        varchar(255) signature "required"
+        varchar(255) status "required, CHECK"
+        integer attempts "required"
+        timestamp(6) last_attempt_at "nullable"
+        integer last_response_code "nullable"
+        varchar(1000) last_response_body "nullable"
+        timestamp(6) next_retry_at "nullable"
+        timestamp(6) delivered_at "nullable"
+        timestamp(6) created_at "nullable"
+        varchar(255) created_by "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    dlq_event {
+        uuid id PK "required"
+        uuid webhook_event_id FK, UK "nullable"
+        uuid merchant_id "required, external"
+        varchar(1000) final_error "nullable"
+        timestamp(6) moved_at "nullable"
+        jsonb payload "required"
+        timestamp(6) replayed_at "nullable"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }
+
+    outbox_event {
+        uuid id PK "required"
+        varchar(255) aggregate_type "required, CHECK"
+        uuid aggregate_id "required, logical"
+        varchar(50) event_type "required"
+        jsonb payload "required"
+        varchar(255) status "required, CHECK"
+        integer attempts "required"
+        varchar(1000) last_error "nullable"
+        timestamp(6) published_at "nullable"
+        timestamp(6) created_at "nullable"
+        timestamp(6) updated_at "nullable"
+        varchar(255) created_by "nullable"
+        varchar(255) updated_by "nullable"
+    }

@@ -1,0 +1,118 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+  themeCSS: |
+    .node[id*="-entity-settlement-"] { --header: #cde7ec; --stripe: #f2f8fa; --rule: #83aeb7; }
+    .node[id*="-entity-settlement_payment-"] { --header: #dce7f7; --stripe: #f4f7fc; --rule: #93a9c4; }
+    .node[id*="-entity-settlement_transition_log-"] { --header: #e7dff3; --stripe: #f8f5fc; --rule: #ac9ac0; }
+    .node[id*="-entity-refund_settlement_adjustment-"] { --header: #daebdf; --stripe: #f3f8f4; --rule: #91ad99; }
+    .node[id*="-entity-outbox_event-"] { transform: translate(557px, 152px); --header: #f6e7c9; --stripe: #fcf8ef; --rule: #bda67a; }
+    .node[id*="-entity-dlq_event-"] { --header: #f6dfe3; --stripe: #fdf5f6; --rule: #c796a0; }
+    .node[id*="-entity-refund_settlement_allocation-"] { --header: #d1ede5; --stripe: #f2faf7; --rule: #84b6a7; }
+    .node[id*="-entity-webhook_event-"] { --header: #dce6fb; --stripe: #f4f6fe; --rule: #91a8cc; }
+    .node .outer-path path[stroke="none"] { fill: var(--header); }
+    .node .row-rect-odd path[stroke="none"] { fill: #ffffff; }
+    .node .row-rect-even path[stroke="none"] { fill: var(--stripe); }
+    .node path[fill="none"] { stroke: var(--rule); stroke-width: 1px; }
+    .node .name text, .node .attribute-keys text { font-weight: 700; }
+  er:
+    diagramPadding: 12
+    nodeSpacing: 30
+    rankSpacing: 46
+    entityPadding: 8
+    fontSize: 17
+---
+erDiagram
+    accTitle: Operations Service data model
+    accDescr: Settlement links, history and refund allocations reference local tables. Each webhook can have at most one dead letter. A consumer error may have no webhook. The outbox has a logical aggregate ID. The two allocation UK columns are unique together.
+    direction TB
+    settlement_payment }o--|| settlement : "belongs to"
+    settlement ||..o{ settlement_transition_log : "logs changes"
+    settlement ||..o{ refund_settlement_allocation : "applies offsets"
+    refund_settlement_adjustment ||..o{ refund_settlement_allocation : "has allocations"
+    webhook_event |o..o| dlq_event : "may enter DLQ"
+
+    settlement {
+        UUID id PK
+        UUID merchant_id
+        Enum status
+        Integer gross_amount_units
+        Integer fee_amount_units
+        Integer gst_amount_units
+        Integer refund_amount_units
+        Integer net_amount_units
+        String bank_reference
+        DateTime processed_at
+    }
+
+    settlement_payment {
+        UUID payment_id PK
+        UUID settlement_id PK, FK
+    }
+
+    settlement_transition_log {
+        UUID id PK
+        UUID settlement_id FK
+        Enum from_status
+        Enum event
+        Enum to_status
+        Enum actor
+        DateTime occurred_at
+    }
+
+    refund_settlement_adjustment {
+        UUID refund_id PK
+        UUID payment_id
+        UUID merchant_id
+        Integer amount_units
+        String currency
+    }
+
+    refund_settlement_allocation {
+        UUID id PK
+        UUID refund_id FK, UK
+        UUID settlement_id FK, UK
+        Integer amount_units
+        String currency
+    }
+
+    webhook_event {
+        UUID id PK
+        UUID merchant_id
+        String event_type
+        String target_url
+        Enum status
+        Integer attempts
+        DateTime next_retry_at
+        DateTime delivered_at
+    }
+
+    dlq_event {
+        UUID id PK
+        UUID webhook_event_id FK, UK
+        UUID merchant_id
+        String final_error
+        DateTime moved_at
+    }
+
+    outbox_event {
+        UUID id PK
+        Enum aggregate_type
+        UUID aggregate_id
+        String event_type
+        JSON payload
+        Enum status
+        Integer attempts
+    }
