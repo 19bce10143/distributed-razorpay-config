@@ -27,54 +27,131 @@ config:
     noteBkgColor: '#fff5de'
     noteBorderColor: '#b2853d'
     noteTextColor: '#443521'
-  themeCSS: |
-    .edgeLabel text, .edgeLabel tspan { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
-  flowchart:
-    curve: linear
-    wrappingWidth: 480
-    nodeSpacing: 22
-    rankSpacing: 52
-    diagramPadding: 18
-    subGraphTitleMargin:
-      top: 8
-      bottom: 12
+  block:
+    padding: 16
 ---
-flowchart TB
-    accTitle: Razorpay Clone on Minikube
-    accDescr: The browser uses the host checkout frontend. Traffic enters the gateway on NodePort 30080. Four domain APIs use internal Services. Config Service supplies settings. PostgreSQL, Redis, Kafka, Prometheus and Grafana have separate claims. Zipkin is the configured trace target.
-    Host["Browser · Checkout<br/>frontend :3000<br/>Mock Merchant<br/>Bank callbacks"]
-    subgraph K["Minikube · razorpay-core namespace"]
-        Env["ConfigMap · app-config<br/>Secrets · app-secrets and<br/>mock-bank-secrets"]
-        GW["API Gateway · Deployment<br/>NodePort 30080 · 80 → 8080"]
-        G["Grafana :3000<br/>StatefulSet · 2 Gi PVC"]
-        C["Config Service · Deployment<br/>ClusterIP :8888 · Git backend"]
-        API["Merchant · Payment · Operations · Vault<br/>Four Deployments · ClusterIP Services :80"]
-        P["Prometheus :9090<br/>StatefulSet · 5 Gi PVC"]
-        D[("PostgreSQL :5432<br/>StatefulSet · 10 Gi PVC")]
-        R[("Redis :6379<br/>StatefulSet · 2 Gi PVC")]
-        F[("Kafka :9092<br/>StatefulSet · 10 Gi PVC")]
-        Z["Zipkin :9411<br/>StatefulSet"]
-        subgraph Apps["Application pods · Spring Boot"]
-            direction TB
-            GW -->|Route via Service DNS| API
-        end
-        Env -.->|Pod environment| Apps
-        G -->|PromQL| P
-        P -->|Scrape Actuator| Apps
-        Env -.->|Git access| C
-        C -->|Settings| Apps
-        API -->|SQL| D
-        API -->|Cache| R
-        API -->|Events| F
-        API -.->|Trace target| Z
+block-beta
+  %% For export, use opaque edge labels so diagonal connectors stay behind the text.
+  %% Mermaid CLI CSS override: .edgeLabel rect { opacity: 1 !important; }
+  %% Service endpoints, Deployments and Pods share a column in the four domain workloads.
+  %% Solid arrows show request paths. Dotted arrows show ownership and configuration.
+  %% The host row sits outside K. The next row labels K above NS.
+  columns 1
+  block:K
+    columns 1
+    block:NS
+      columns 4
+      Host["Local host"]
+      Web["Browser · Checkout<br/>Mock Merchant"]
+      Bank["Mock Bank · host.minikube.internal:8086"]:2
+      Boundary["Minikube cluster"]
+      space:3
+      Name["Namespace<br/>razorpay-core"]
+      NodePort["NodePort 30080<br/>api-gateway :80"]
+      GD["Deployment<br/>api-gateway"]
+      Out["Payment · Vault<br/>Operations"]
+      Legend["Solid · requests<br/>Dotted · control"]
+      GP("API Gateway Pod :8080"):2
+      Other["BANK_URL points<br/>to the host"]
+      space:4
+      %% Individual Service selectors and workload ownership
+      MS["merchant-service<br/>ClusterIP :80"]
+      PS["payment-service<br/>ClusterIP :80"]
+      VS["vault-service<br/>ClusterIP :80"]
+      OS["operations-service<br/>ClusterIP :80"]
+      MP("Merchant Pod :9010")
+      PP("Payment Pod :9020")
+      VP("Vault Pod :9040")
+      OP("Operations Pod :9030")
+      MD["Deployment<br/>Merchant"]
+      PD["Deployment<br/>Payment"]
+      VD["Deployment<br/>Vault"]
+      OD["Deployment<br/>Operations"]
+
+      Internal["Internal HTTP via Service DNS  ·  Configuration and credentials"]:4
+      PayCalls("Payment Pod")
+      PayTo["Merchant · Vault<br/>Services :80"]
+      OpsCalls("Operations Pod")
+      OpsTo["Merchant · Payment<br/>Services :80"]
+
+      %% Configuration and bootstrap
+      Clients["Gateway and four<br/>domain pods"]
+      CS["config-service<br/>ClusterIP :8888"]
+      CP("Config Pod :8888<br/>Git backend")
+      CD["Deployment<br/>config-service"]
+      ENV["ConfigMap<br/>app-config"]
+      EnvTo["Six Deployments<br/>Profile and URLs"]
+      SEC["Secret<br/>app-secrets"]
+      SecTo["Six Deployments<br/>Postgres · Grafana"]
+      BAuth["Bank authentication"]
+      BTo["Gateway<br/>Callback keys"]
+      BSEC["Secret<br/>mock-bank-secrets"]
+      BOut["Payment · Vault<br/>Operations"]
+
+      %% The five monitored applications are the gateway and the four domain workloads.
+      State["Infrastructure  ·  Six StatefulSets with headless Services  ·  Five persistent volume claims"]:4
+      SQL["Four domain pods<br/>SQL"]
+      Cache["API key cache<br/>Webhook schedule"]
+      Events["Payment · Operations<br/>Domain events"]
+      Traces["Gateway and four<br/>domain pods"]
+      DB["PostgreSQL :5432<br/>PVC 10 Gi"]
+      R["Redis :6379<br/>PVC 2 Gi"]
+      F["Kafka :9092<br/>PVC 10 Gi"]
+      Z["Zipkin :9411<br/>Span export target"]
+      G["Grafana :3000<br/>PVC 2 Gi · PromQL"]
+      P["Prometheus :9090<br/>PVC 5 Gi"]
+      Targets["Scrape every 5 s<br/>/actuator/prometheus"]
+      Scope["Gateway and four<br/>domain Services :80"]
     end
-    Host -->|HTTP| GW
-    classDef store fill:#f0f4f9,stroke:#7891a2,color:#142f40
-    classDef core fill:#cde7ec,stroke:#317488,stroke-width:2px,color:#142f40
-    classDef external fill:#fff5de,stroke:#b2853d,color:#443521
-    classDef metrics fill:#daebdf,stroke:#50866b,color:#18392b
-    class Host external
-    class Env,D,R,F store
-    class GW core
-    class P,G,Z metrics
-    style K fill:#ffffff,stroke:#317488,stroke-width:2px
+  end
+  Web -- "HTTP" --> NodePort
+  Bank -- "Payment callback" --> NodePort
+  Out -- "Bank API" --> Bank
+  CS --> CP
+  CD -.-> CP
+  NodePort --> GP
+  GD -.-> GP
+  GP -- "Sign-in" --> MS
+  GP -- "Bank callback" --> PS
+  GP -- "Tokenization" --> VS
+  GP -- "Transfer result" --> OS
+  MS --> MP
+  PS --> PP
+  VS --> VP
+  OS --> OP
+  MD -.-> MP
+  PD -.-> PP
+  VD -.-> VP
+  OD -.-> OP
+  PayCalls --> PayTo
+  OpsCalls --> OpsTo
+  Clients --> CS
+  ENV -.-> EnvTo
+  SEC -.-> SecTo
+  BSEC -.-> BTo
+  BSEC -.-> BOut
+  SQL --> DB
+  Cache --> R
+  Events --> F
+  G --> P
+  P --> Targets
+  Targets --> Scope
+  Traces --> Z
+  classDef heading fill:#cde7ec,stroke:#317488,color:#142f40,font-weight:600
+  classDef metrics fill:#daebdf,stroke:#50866b,color:#18392b
+  classDef core fill:#cde7ec,stroke:#317488,stroke-width:2px,color:#142f40
+  classDef external fill:#fff5de,stroke:#b2853d,color:#443521
+  classDef plain fill:transparent,stroke:none,color:#142f40
+  classDef control fill:#f0f4f9,stroke:#7891a2,color:#142f40
+  class Web,Bank external
+  class CP,MP,PP,VP,OP,GP core
+  class GD,CD,MD,PD,VD,OD control
+  class Host,Boundary,Legend,Other,BAuth plain
+  class Name heading
+  class Internal,State heading
+  class PayCalls,OpsCalls core
+  class G,P,Z metrics
+  class DB,R,F,ENV,SEC,BSEC control
+  %% Align the two nested frames below the host and cluster rows, respectively.
+  style K fill:#ffffff,stroke:#317488,stroke-width:2px,transform-box:fill-box,transform-origin:left bottom,transform:scaleX(1.041) scaleY(0.924)
+  style NS fill:#f7fafc,stroke:#7891a2,transform-box:fill-box,transform-origin:left bottom,transform:scaleY(0.888)
