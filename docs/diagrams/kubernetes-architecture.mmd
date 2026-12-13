@@ -1,0 +1,80 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '18px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  themeCSS: |
+    .edgeLabel text, .edgeLabel tspan { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+  flowchart:
+    curve: linear
+    wrappingWidth: 480
+    nodeSpacing: 22
+    rankSpacing: 52
+    diagramPadding: 18
+    subGraphTitleMargin:
+      top: 8
+      bottom: 12
+---
+flowchart TB
+    accTitle: Razorpay Clone on Minikube
+    accDescr: The browser uses the host checkout frontend. Traffic enters the gateway on NodePort 30080. Four domain APIs use internal Services. Config Service supplies settings. PostgreSQL, Redis, Kafka, Prometheus and Grafana have separate claims. Zipkin is the configured trace target.
+    Host["Browser · Checkout<br/>frontend :3000<br/>Mock Merchant<br/>Bank callbacks"]
+    subgraph K["Minikube · razorpay-core namespace"]
+        Env["ConfigMap · app-config<br/>Secrets · app-secrets and<br/>mock-bank-secrets"]
+        GW["API Gateway · Deployment<br/>NodePort 30080 · 80 → 8080"]
+        G["Grafana :3000<br/>StatefulSet · 2 Gi PVC"]
+        C["Config Service · Deployment<br/>ClusterIP :8888 · Git backend"]
+        API["Merchant · Payment · Operations · Vault<br/>Four Deployments · ClusterIP Services :80"]
+        P["Prometheus :9090<br/>StatefulSet · 5 Gi PVC"]
+        D[("PostgreSQL :5432<br/>StatefulSet · 10 Gi PVC")]
+        R[("Redis :6379<br/>StatefulSet · 2 Gi PVC")]
+        F[("Kafka :9092<br/>StatefulSet · 10 Gi PVC")]
+        Z["Zipkin :9411<br/>StatefulSet"]
+        subgraph Apps["Application pods · Spring Boot"]
+            direction TB
+            GW -->|Route via Service DNS| API
+        end
+        Env -.->|Pod environment| Apps
+        G -->|PromQL| P
+        P -->|Scrape Actuator| Apps
+        Env -.->|Git access| C
+        C -->|Settings| Apps
+        API -->|SQL| D
+        API -->|Cache| R
+        API -->|Events| F
+        API -.->|Trace target| Z
+    end
+    Host -->|HTTP| GW
+    classDef store fill:#f0f4f9,stroke:#7891a2,color:#142f40
+    classDef core fill:#cde7ec,stroke:#317488,stroke-width:2px,color:#142f40
+    classDef external fill:#fff5de,stroke:#b2853d,color:#443521
+    classDef metrics fill:#daebdf,stroke:#50866b,color:#18392b
+    class Host external
+    class Env,D,R,F store
+    class GW core
+    class P,G,Z metrics
+    style K fill:#ffffff,stroke:#317488,stroke-width:2px
