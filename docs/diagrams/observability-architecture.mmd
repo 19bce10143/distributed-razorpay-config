@@ -1,0 +1,55 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '17px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  themeCSS: |
+    .edgeLabel text, .edgeLabel tspan { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
+  flowchart:
+    curve: linear
+    nodeSpacing: 28
+    rankSpacing: 40
+    diagramPadding: 18
+    subGraphTitleMargin:
+      top: 8
+      bottom: 12
+---
+flowchart TB
+    accTitle: Metrics collection and trace reporting for Razorpay Clone
+    accDescr: Grafana queries Prometheus. Every five seconds Prometheus scrapes the Actuator endpoint on each of five Spring Boot services. Micrometer supplies metrics to Actuator. Micrometer Tracing uses Brave to report sampled spans to Zipkin.
+    G["Grafana<br/>localhost:3000"] -->|PromQL queries| P[("Prometheus<br/>localhost:9090")]
+    P -->|Scrape every 5 seconds| A["Spring Boot Actuator<br/>GET /actuator/prometheus"]
+    S["API Gateway, Merchant, Payment,<br/>Operations and Vault"] -->|Record metrics| M["Micrometer<br/>Prometheus registry"]
+    M -->|Supply metric samples| A
+    S -->|Observe requests| T["Micrometer Tracing<br/>Brave bridge"]
+    T -->|POST /api/v2/spans| Z["Zipkin<br/>localhost:9411"]
+    classDef store fill:#f0f4f9,stroke:#7891a2,color:#142f40
+    classDef core fill:#cde7ec,stroke:#317488,stroke-width:2px,color:#142f40
+    classDef traces fill:#fff5de,stroke:#b2853d,color:#443521
+    class S core
+    class P,G store
+    class T,Z traces
