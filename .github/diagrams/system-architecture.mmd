@@ -1,0 +1,190 @@
+---
+config:
+  theme: base
+  htmlLabels: false
+  fontFamily: 'Segoe UI, Arial, sans-serif'
+  themeVariables:
+    fontFamily: 'Segoe UI, Arial, sans-serif'
+    fontSize: '19px'
+    background: '#ffffff'
+    primaryColor: '#e6f2f5'
+    primaryBorderColor: '#317488'
+    primaryTextColor: '#142f40'
+    secondaryColor: '#f0f4f9'
+    tertiaryColor: '#ffffff'
+    lineColor: '#405d70'
+    textColor: '#142f40'
+    edgeLabelBackground: '#ffffff'
+    clusterBkg: '#f7fafc'
+    clusterBorder: '#abbecb'
+    actorBkg: '#e6f2f5'
+    actorBorder: '#317488'
+    actorTextColor: '#142f40'
+    signalColor: '#304f64'
+    signalTextColor: '#142f40'
+    labelBoxBkgColor: '#edf3f8'
+    labelTextColor: '#142f40'
+    noteBkgColor: '#fff5de'
+    noteBorderColor: '#b2853d'
+    noteTextColor: '#443521'
+  flowchart:
+    curve: linear
+    wrappingWidth: 520
+    nodeSpacing: 32
+    rankSpacing: 56
+    diagramPadding: 16
+    padding: 10
+---
+flowchart TB
+    accTitle: Razorpay Clone logical architecture
+    accDescr: Merchant and checkout clients call the gateway. Payment and Vault open authorization sessions with Mock Bank. Operations delivers signed webhooks. Each domain owns a PostgreSQL database. Solid service calls use HTTP or OpenFeign. Dashed arrows carry asynchronous Kafka events. The five Spring applications share Redis and Git-backed settings, and use either Eureka locally or Service DNS on Kubernetes.
+
+    subgraph External["External applications and hosted checkout"]
+        direction LR
+        Shop["Mock Merchant<br/>Storefront"]
+        Browser("Customer browser")
+        UI["Hosted checkout<br/>React and TypeScript"]
+        Bank["Mock Bank<br/>Checkout authorization"]
+        Browser --> Shop
+        Browser --> UI
+        UI --> Bank
+    end
+
+    GW["API Gateway · Spring Cloud Gateway MVC<br/>API keys · JWT · Checkout codes · Callback signatures · Rate limits"]
+    Shop -->|Orders and status| GW
+    UI -->|Checkout API| GW
+    Bank -->|Authorization callback| GW
+
+    subgraph Domain["Business services<br/>One PostgreSQL DB per service"]
+        direction LR
+        Ops["Operations<br/>Webhooks · Payouts"]
+        Merchant["Merchant<br/>Accounts · API keys"]
+        Payment["Payment<br/>Orders · Refunds"]
+        Vault["Vault<br/>Card tokens"]
+        Ops --> ODB[("Operations DB")]
+        Merchant --> MDB[("Merchant DB")]
+        Payment --> PDB[("Payment DB")]
+        Vault --> VDB[("Vault DB")]
+        Ops -->|Webhook<br/>targets| Merchant
+        Payment -->|Customer<br/>lookup| Merchant
+        Payment -->|Token<br/>charge| Vault
+        Ops -->|Fetch captures and mark settled| Payment
+    end
+
+    GW -->|Settlement<br/>callbacks| Ops
+    GW -->|Merchant APIs · Auth<br/>Internal key lookup on cache miss| Merchant
+    GW -->|Orders · Payments · Refunds<br/>Payment and refund callbacks| Payment
+    GW -->|Tokenization| Vault
+    Ops -->|Signed<br/>webhook| Shop
+    Payment -->|UPI and net banking sessions| Bank
+    Vault -->|Card<br/>sessions| Bank
+
+    Kafka["Apache Kafka · Async events<br/>Order · Payment · Refund · Settlement"]
+    Ops -.->|Settlement outbox| Kafka
+    Payment -.->|Payment outbox| Kafka
+    Kafka -.->|Consume events| Ops
+
+    Contracts["Bank API contracts · Outside the demo<br/>Payment sends refund requests<br/>Operations sends payout requests<br/>Results return through the gateway"]
+
+    subgraph Shared["Shared infrastructure · Configuration, discovery and observability"]
+        Redis["Redis<br/>Cache · Idempotency<br/>Rate limits · Retry queue"]
+        Local["Discovery Service<br/>Eureka"]
+        Kube["Service DNS<br/>k8s profile"]
+        Lib[["common-lib<br/>Shared Maven JAR"]]
+        Config["Config Service<br/>Spring Cloud Config"]
+        Git["Git repository<br/>razorpay-clone-config"]
+        Clients["API Gateway and four domain services<br/>Spring Boot Actuator · Micrometer"]
+        Prom["Prometheus<br/>Service metrics"]
+        Grafana["Grafana<br/>Dashboards"]
+        Zipkin["Zipkin<br/>Distributed traces"]
+        Clients --> Redis
+        Clients -->|Local| Local
+        Clients -->|Kubernetes| Kube
+        Clients ---|Dependency| Lib
+        Clients -->|Settings| Config
+        Config -->|Read YAML| Git
+        Grafana -->|PromQL| Prom
+        Prom -->|Scrape| Clients
+        Clients -->|Spans| Zipkin
+    end
+
+    classDef external fill:#fff5de,stroke:#b2853d,color:#443521
+    classDef core fill:#cde7ec,stroke:#317488,stroke-width:2px,color:#142f40
+    classDef store fill:#f0f4f9,stroke:#7891a2,color:#142f40
+    classDef event fill:#e6f2f5,stroke:#317488,stroke-width:2px,color:#142f40
+    classDef metrics fill:#daebdf,stroke:#50866b,color:#18392b
+    class Shop,Browser,UI,Bank,Contracts external
+    class GW,Ops,Merchant,Payment,Vault,Clients core
+    class ODB,MDB,PDB,VDB,Redis,Git,Lib,Local,Kube store
+    class Kafka event
+    class Prom,Grafana,Zipkin metrics
+    style Contracts stroke-dasharray:5 4
+    linkStyle 21,22,23 stroke:#317488,stroke-width:2px,stroke-dasharray:7 5
+
+    %% Compact SVG layout in viewBox units. Frames: left, top, width, height.
+    %% Nodes: center x/y, width, height. Database cylinders retain their natural size.
+    %% Edges: source, destination, bend coordinates, optional label center after @.
+    %% legend 310 371 HTTP / Feign
+    %% legend 850 371 Kafka events
+    %% frame External 12 12 1136 128
+    %% frame Domain 36 344 1088 300
+    %% frame Shared 12 815 1136 380
+    %% node Shop 174 87 226 74
+    %% node Browser 443 87 208 60
+    %% node UI 710 87 228 74
+    %% node Bank 988 87 246 74
+    %% node GW 580 228 868 80
+    %% node Ops 146 437 188 78
+    %% node Merchant 435 437 188 78
+    %% node Payment 725 437 188 78
+    %% node Vault 1014 437 188 78
+    %% node ODB 146 547
+    %% node MDB 435 547
+    %% node PDB 725 547
+    %% node VDB 1014 547
+    %% node Kafka 408 723 422 84
+    %% node Contracts 940 726 400 134
+    %% node Redis 156 905 252 92
+    %% node Local 443 905 238 76
+    %% node Kube 716 905 232 76
+    %% node Lib 1004 905 236 76
+    %% node Config 156 1032 232 76
+    %% node Git 156 1146 248 72
+    %% node Clients 580 1032 390 80
+    %% node Prom 1004 1032 234 76
+    %% node Grafana 1004 1146 234 72
+    %% node Zipkin 580 1146 254 72
+
+    %% edge Browser Shop 339,87 287,87
+    %% edge Browser UI 547,87 596,87
+    %% edge UI Bank 824,87 865,87
+    %% edge Shop GW 240,124 240,188 @ 245,158
+    %% edge UI GW 682,124 682,188 @ 682,158
+    %% edge Bank GW 911,124 911,188 @ 911,158
+    %% edge GW Ops 188,268 188,398 @ 188,307
+    %% edge GW Merchant 435,268 435,398 @ 421,305
+    %% edge GW Payment 725,268 725,398 @ 729,305
+    %% edge GW Vault 974,268 974,398 @ 974,307
+    %% edge Ops ODB 146,476 146,510
+    %% edge Merchant MDB 435,476 435,510
+    %% edge Payment PDB 725,476 725,510
+    %% edge Vault VDB 1014,476 1014,510
+    %% edge Ops Merchant 240,459 341,459 @ 290,426
+    %% edge Payment Merchant 631,459 529,459 @ 580,426
+    %% edge Payment Vault 819,459 920,459 @ 870,426
+    %% edge Ops Payment 231,476 231,614 640,614 640,476 @ 435,614
+    %% edge Ops Shop 125,398 125,330 69,330 69,124 @ 69,227
+    %% edge Payment Bank 810,476 810,614 1140,614 1140,154 1102,154 1102,124 @ 976,614
+    %% edge Vault Bank 1052,398 1052,330 1080,330 1080,124 @ 1080,227
+    %% edge Ops Kafka 65,476 65,701 197,701 @ 112,666
+    %% edge Payment Kafka 652,476 652,723 619,723 @ 652,666
+    %% edge Kafka Ops 197,746 20,746 20,451 52,451 @ 108,746
+    %% edge Clients Redis 405,992 312,968 260,951
+    %% edge Clients Local 458,992 458,943 @ 458,966
+    %% edge Clients Kube 709,992 709,943 @ 709,966
+    %% edge Clients Lib 760,992 920,943 @ 852,969
+    %% edge Clients Config 385,1032 272,1032 @ 329,1032
+    %% edge Config Git 156,1070 156,1110 @ 156,1090
+    %% edge Grafana Prom 1004,1110 1004,1070 @ 1004,1090
+    %% edge Prom Clients 887,1032 775,1032 @ 831,1032
+    %% edge Clients Zipkin 580,1072 580,1110 @ 580,1091
